@@ -1,0 +1,22 @@
+.cm-editor .ach-ai {
+  background-color: rgba(var(--color-red-rgb, 224, 72, 87), 0.23);
+}
+
+.cm-editor .ach-suspicious {
+  background-color: rgba(var(--color-orange-rgb, 225, 145, 38), 0.23);
+}
+
+.ach-notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-4-2);
+  margin-top: var(--size-4-2);
+}
+
+.ach-rewrite-output {
+  display: block;
+  width: 100%;
+  min-height: 10em;
+  resize: vertical;
+}

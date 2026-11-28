@@ -1,0 +1,10 @@
+{
+  "id": "ai-checker-humanizer",
+  "name": "AI Checker Humanizer",
+  "version": "1.0.0",
+  "minAppVersion": "1.11.4",
+  "description": "Check selected text for AI writing and rewrite it to sound more natural, using your AI Checker Humanizer API key.",
+  "author": "AI Checker Humanizer",
+  "authorUrl": "https://aicheckerhumanizer.com",
+  "isDesktopOnly": false
+}
