@@ -431,7 +431,7 @@ export function formatHumanize(
   // API docs (/docs/api#result), Task statuses: unchanged, failed and cancelled tasks are charged 0 credits.
   if (task.status === "unchanged") return { message: "The rewrite left your text as it was. No credits were used." };
   if (task.status === "failed" && task.reason === "not_humanized") {
-    return { message: "Our detector didn't rate the rewrite as likely human-written, so your text is unchanged. No credits were used. Try again, or choose a different rewrite mode." };
+    return { message: "No rewrite came back with a likely human-written rating from our detector, so your text is unchanged. No credits were used. Try again, or choose a different rewrite mode." };
   }
   if (task.status === "failed" && (task.reason === "queue_timeout" || task.reason === "unavailable")) {
     return { message: "The rewriter is busy right now. No credits were used. Try again in a minute." };
