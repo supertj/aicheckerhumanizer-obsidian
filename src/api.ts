@@ -94,6 +94,7 @@ interface ErrorBody {
   creditsRemaining?: number;
   retryAfter?: number;
   maxWords?: number;
+  maxUnits?: number;
 }
 
 export class ApiError extends Error {
@@ -150,7 +151,7 @@ function formatApiError(
       return new ApiError("Your trial credits are paused until midnight UTC. Paid credits still work. No credits were used.", "buy");
     case "429/rate_limited": {
       if (endpoint === "detect" && body?.reason === "too_many_concurrent") {
-        return new ApiError("Too many checks are running at once. Wait a few seconds and try again. No credits were used.");
+        return new ApiError("Too many checks are running on your account. Wait for one to finish, then try again. No credits were used.");
       }
       const delay = retryDelay(body, response.headers);
       const wait = delay === undefined ? "a few minutes" : formatWait(delay);
@@ -172,8 +173,10 @@ function formatApiError(
         : "";
       return new ApiError(`The selection is too long.${detail} Select less text and try again.`);
     }
-    case "413/too_many_units":
-      return new ApiError("This selection splits into more than 200 chunks, the limit for one rewrite. Select less text and try again.");
+    case "413/too_many_units": {
+      const limit = typeof body?.maxUnits === "number" ? ` (the limit is ${integer(body.maxUnits)} chunks)` : "";
+      return new ApiError(`The selection has too many paragraphs or long passages to rewrite at once${limit}. Select less text and try again.`);
+    }
     case "422/language_unsupported":
       return new ApiError("This text isn't in a language we support. We work with English, Spanish, Portuguese and French.");
     case "422/mode_unavailable":
@@ -377,7 +380,6 @@ export function formatDetection(result: Detection): string[] {
       lines.push(`${LANGUAGES.get(language) ?? language.toUpperCase()} (${formatCount(words, "word")}): ${LABELS[label]}.`);
     }
   } else {
-    // API docs (/docs/api#detect): detection requests without a verdict are not charged.
     lines.push(NO_VERDICT.get(reason ?? "") ?? "No verdict for this text. No credits were used.");
   }
 
@@ -388,7 +390,7 @@ export function formatDetection(result: Detection): string[] {
     if (color === "ai" || color === "suspicious" || color === "human") scored++;
   }
   if (scored) {
-    lines.push(`${integer(flagged)} of ${integer(scored)} scored sentences ${flagged === 1 ? "looks" : "look"} AI-written or suspicious.`);
+    lines.push(`The detector scored ${formatCount(scored, "sentence")} and flagged ${integer(flagged)} as AI-written or suspicious.`);
   }
 
   const credits = verdict ? creditUsage(result) : "";
@@ -429,7 +431,7 @@ export function formatHumanize(
   // API docs (/docs/api#result), Task statuses: unchanged, failed and cancelled tasks are charged 0 credits.
   if (task.status === "unchanged") return { message: "The rewrite left your text as it was. No credits were used." };
   if (task.status === "failed" && task.reason === "not_humanized") {
-    return { message: "Our detector didn't rate the rewrite as likely human, so we kept your original text. No credits were used. Try again, or choose a different rewrite mode." };
+    return { message: "We couldn't return a rewrite that our detector rates likely human. Your text is unchanged and no credits were used. Try again, or choose a different rewrite mode." };
   }
   if (task.status === "failed" && (task.reason === "queue_timeout" || task.reason === "unavailable")) {
     return { message: "The rewriter is busy right now. No credits were used. Try again in a minute." };

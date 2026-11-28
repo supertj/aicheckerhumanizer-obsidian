@@ -5,7 +5,7 @@ Select a passage in a note and check whether it reads as AI-written, or rewrite 
 ## What it does
 
 - **Check selection for AI** sends the selected text. When there's enough text for a verdict, it shows an AI score from 0 to 100 and a label: Likely AI-written, Mixed or Likely human-written; otherwise it tells you why there's no verdict. In English and Portuguese, sentences that look AI-written are highlighted in the note (red for likely AI, amber for suspicious). Spanish and French get a verdict for the text as a whole.
-- **Humanize selection** rewrites the selected text and puts the result in place of the selection. It's a normal edit, so undo brings the original back. You can keep writing elsewhere in the note while it runs. If the selected text itself was edited, or the note was closed, the note isn't touched and the rewrite is copied to your clipboard instead (if copying isn't possible, the plugin shows the rewrite so you can copy it).
+- **Humanize selection** rewrites the selected text and puts the result in place of the selection. It's a normal edit, so undo brings the original back. You can keep writing elsewhere in the note while it runs. If, when the rewrite is ready, the selected passage no longer matches what you sent or the note was closed, the note isn't touched and the rewrite is copied to your clipboard instead (if copying isn't possible, the plugin shows the rewrite so you can copy it).
 - **Show API credit balance** shows how many credits you have left.
 - **Clear AI highlights** removes the sentence highlights.
 
@@ -13,7 +13,7 @@ All four are in the command palette. Check and Humanize are also in the editor's
 
 A verdict needs at least 150 words of English, or 200 words of Spanish, Portuguese or French. One check takes up to 10,000 words and one rewrite up to 3,000.
 
-For English selections of 150 words or more, our detector checks the rewrite before it comes back. If the detector doesn't rate it as likely human, the note stays as it was and no credits are used.
+Our detector checks the full rewrite when the selection has at least 150 English words, at least 80% of its words are English and every paragraph to be rewritten is in English. If the detector doesn't rate the rewrite as likely human, your text stays as it was and no credits are used.
 
 ## Get an API key
 
@@ -39,7 +39,7 @@ A check costs 1 credit per scored word, and only when it returns a verdict. A re
 
 - **API key**: your `ach_live_` key.
 - **Rewrite mode**: Standard (default), Academic, Casual or Concise.
-- **Rewrite strength**: Light, Medium (default) or Heavy. How much the wording changes. English rewrites that our detector checks ignore this and use the rewrite mode.
+- **Rewrite strength**: Light, Medium (default) or Heavy. Controls how much the wording changes in chunk-by-chunk rewrites. When our detector checks a full English rewrite, only the rewrite mode applies.
 
 ## Network use, account and payment
 
@@ -51,8 +51,8 @@ A check costs 1 credit per scored word, and only when it returns a verdict. A re
 
 - A check sends only the selected text. A rewrite sends the selected text with your rewrite mode and strength. Every request carries your API key. Nothing else from the note or the vault is sent.
 - The plugin saves your API key in Obsidian's secret storage, not in the plugin's settings file. If the key is missing on another device, paste it in again.
-- What happens on our side is set out in the [privacy policy](https://aicheckerhumanizer.com/privacy): text sent for a check isn't stored in our database; a rewrite can be fetched for about 70 minutes, and its encrypted text is deleted at the next cleanup after that; for each request we keep the time, the key ID, the word count, the credits charged and our processing cost, without any text, for 90 days. The text is processed by the model providers behind our engine, which don't train on it; the policy names them.
-- The full details are in our [privacy policy](https://aicheckerhumanizer.com/privacy).
+- On our side, text sent for a check isn't saved in our database. Passage fingerprints and scores, without the text, are cached for 24 hours so a retried request gets the same answer. A rewrite can be fetched for about 70 minutes; its encrypted text is then deleted at the next cleanup, once the task has been finished for at least 10 minutes. For 90 days we keep a record of each request (time, key ID, word count, credits charged and our processing cost) without any text. The text is processed by the model providers behind our engine, which don't train on it.
+- Full details, including which providers process the text, are in our [privacy policy](https://aicheckerhumanizer.com/privacy).
 
 ## Install
 
