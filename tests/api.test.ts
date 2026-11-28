@@ -8,10 +8,11 @@ const fakeKey = "ach_live_" + "x".repeat(32);
 const taskId = "0f92ace1-57c9-4dd1-a675-5c3967295244";
 const baseUrl = "https://aicheckerhumanizer.com/api/v1";
 const networkMessage = "Couldn't reach AI Checker Humanizer. Check your connection, then check your credit balance before trying again.";
-const pollTimeout = "The rewrite is still running after 10 minutes. It may still finish and use credits, so check your balance before trying again.";
+const pollTimeout = "We stopped waiting for the rewrite after 10 minutes. It may still finish and use credits. Check your balance before trying again.";
 const serviceBusy = "The service is busy right now. No credits were used. Try again in a minute.";
+const tooManyChecks = "Too many checks are running at once. Wait a few seconds and try again. No credits were used.";
 const checkInProgress = "This check is still running. Wait a moment, then check your credit balance before running it again.";
-const notHumanized = "We couldn't rewrite this so our detector rates it as human, so your text wasn't changed. No credits were used. Try again, or try a different rewrite mode.";
+const notHumanized = "Our detector didn't rate the rewrite as likely human, so we kept your original text. No credits were used. Try again, or choose a different rewrite mode.";
 const invalidKey = "Your API key didn't work. It may be mistyped or revoked. Enter it again, or create a new key at " + KEY_URL;
 const expired = "This rewrite expired before we could collect it. It may have used credits, so check your balance before running Humanize selection again.";
 const task = (status: HumanizeTask["status"], fields: Partial<HumanizeTask> = {}): HumanizeTask => ({
@@ -141,7 +142,7 @@ describe("HTTP errors", () => {
   it.each([
     [429, "api_paused", "Too many checks or rewrites today ended without a result, so new ones are paused until midnight UTC. No credits were used."],
     [409, "busy", "Another rewrite on your account is still running. Wait for it to finish, then try again."],
-    [413, "too_many_units", "The selection has too many paragraphs to rewrite at once. Select less text and try again."],
+    [413, "too_many_units", "This selection splits into more than 200 chunks, the limit for one rewrite. Select less text and try again."],
     [422, "language_unsupported", "This text isn't in a language we support. We work with English, Spanish, Portuguese and French."],
     [422, "mode_unavailable", "The Academic mode isn't available for this language. Choose another rewrite mode in settings."],
     [422, "nothing_to_rewrite", "There's nothing we can rewrite in this selection. Select at least one full sentence."],
@@ -185,7 +186,7 @@ describe("HTTP errors", () => {
     "uses the HTTP fallback for a missing message (%j)",
     async (body) => {
       const { api } = scenario({ status: 400, body });
-      await expect(api.detect("text")).rejects.toThrow("Something went wrong (error 400). Try again in a minute.");
+      await expect(api.detect("text")).rejects.toThrow("Something went wrong (error 400). Try again.");
     },
   );
 
@@ -270,6 +271,35 @@ describe("retries and timeouts", () => {
     await vi.advanceTimersByTimeAsync(2_000);
     expect(await outcome).toMatchObject({ message: checkInProgress });
     expect(transport).toHaveBeenCalledTimes(3);
+  });
+
+  it("retries concurrent detects after the server delay with the same idempotency key", async () => {
+    const limited = ok({ error: "rate_limited", reason: "too_many_concurrent", retryAfter: 30 }, 429);
+    const detection: Detection = { verdict: null, score: null };
+    const { api, transport } = scenario(limited, ok(detection));
+    const outcome = capture(api.detect("text"));
+    await vi.advanceTimersByTimeAsync(29_999);
+    expect(transport).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await outcome).toEqual(detection);
+    expect(transport).toHaveBeenCalledTimes(2);
+    expect(transport.mock.calls[1]).toEqual(transport.mock.calls[0]);
+  });
+
+  it("shows the concurrent-check message after two retries", async () => {
+    const limited = ok({ error: "rate_limited", reason: "too_many_concurrent", retryAfter: 2 }, 429);
+    const { api, transport } = scenario(limited, limited, limited);
+    const outcome = capture(api.detect("text"));
+    await vi.advanceTimersByTimeAsync(4_000);
+    expect(await outcome).toMatchObject({ message: tooManyChecks });
+    expect(transport).toHaveBeenCalledTimes(3);
+    expect(transport.mock.calls[2]).toEqual(transport.mock.calls[0]);
+  });
+
+  it("shows the concurrent-check message without retrying when the delay exceeds 30 seconds", async () => {
+    const { api, transport } = scenario(ok({ error: "rate_limited", reason: "too_many_concurrent", retryAfter: 31 }, 429));
+    await expect(api.detect("text")).rejects.toThrow(tooManyChecks);
+    expect(transport).toHaveBeenCalledTimes(1);
   });
 
   it("does not retry 429 on balance or humanize submission", async () => {
@@ -466,7 +496,7 @@ describe("detection messages", () => {
   ] as const)("formats the dominant verdict %s and counts only scored sentences", (label, display) => {
     expect(formatDetection({
       score: 73,
-      verdict: { basis: "dominant_language", label },
+      verdict: { basis: "dominant_language", language: "en", label },
       sentences: (["ai", "suspicious", "human", "unscored", "unsupported", null] as const).map((color) => ({
         start: 0, end: 1, color,
       })),
@@ -474,7 +504,7 @@ describe("detection messages", () => {
       creditsRemaining: 12_345,
     })).toEqual([
       "AI score 73/100: " + display + ".",
-      "2 of 3 sentences look AI-written.",
+      "2 of 3 scored sentences look AI-written or suspicious.",
       "1,000 credits used, 12,345 left.",
     ]);
   });
@@ -502,21 +532,21 @@ describe("detection messages", () => {
   it("uses singular copy for one flagged sentence and one credit", () => {
     expect(formatDetection({
       score: 50,
-      verdict: { basis: "dominant_language", label: "mixed" },
+      verdict: { basis: "dominant_language", language: "en", label: "mixed" },
       sentences: [{ start: 0, end: 1, color: "ai" }, { start: 1, end: 2, color: "human" }],
       creditsCharged: 1,
       creditsRemaining: 20,
     })).toEqual([
       "AI score 50/100: Mixed.",
-      "1 of 2 sentences looks AI-written.",
+      "1 of 2 scored sentences looks AI-written or suspicious.",
       "1 credit used, 20 left.",
     ]);
   });
 
-  it("explains why a verdict with no sentence colors has no highlights", () => {
+  it.each(["es", "fr"])("explains why a %s verdict with no sentence colors has no highlights", (language) => {
     expect(formatDetection({
       score: 50,
-      verdict: { basis: "dominant_language", label: "mixed" },
+      verdict: { basis: "dominant_language", language, label: "mixed" },
       sentences: [{ start: 0, end: 1, color: null }],
       creditsCharged: 200,
       creditsRemaining: 500,
@@ -525,6 +555,27 @@ describe("detection messages", () => {
       "200 credits used, 500 left.",
       "Spanish and French get a verdict for the whole text, so no sentences are highlighted.",
     ]);
+  });
+
+  it.each(["en", "pt"])("adds no explanation for a %s verdict without sentence colors", (language) => {
+    expect(formatDetection({
+      score: 50,
+      verdict: { basis: "dominant_language", language, label: "mixed" },
+      sentences: [{ start: 0, end: 1, color: null }],
+    })).toEqual(["AI score 50/100: Mixed."]);
+  });
+
+  it.each([
+    ["fr", ["French (200 words): Mixed.", "Spanish and French get a verdict for the whole text, so no sentences are highlighted."]],
+    ["en", ["English (200 words): Mixed."]],
+  ])("checks both verdict parts for es and %s before explaining absent highlights", (language, extraLines) => {
+    expect(formatDetection({
+      score: 50,
+      verdict: {
+        basis: "per_language",
+        parts: ["es", language].map((language) => ({ language, label: "mixed", words: 200 })),
+      },
+    })).toEqual(["Overall AI score 50/100.", "Spanish (200 words): Mixed.", ...extraLines]);
   });
 
   it.each([
@@ -559,7 +610,7 @@ describe("humanize and balance messages", () => {
   });
 
   it.each([
-    [task("unchanged"), "Nothing needed changing. No credits were used."],
+    [task("unchanged"), "The rewrite left your text as it was. No credits were used."],
     [task("failed", { reason: "not_humanized", message: "Please try again with a new Idempotency-Key." }), notHumanized],
     [task("failed", { reason: "not_humanized" }), notHumanized],
     [task("failed", { reason: "queue_timeout" }), "The rewriter is busy right now. No credits were used. Try again in a minute."],

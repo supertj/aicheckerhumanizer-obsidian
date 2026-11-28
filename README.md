@@ -5,7 +5,7 @@ Select a passage in a note and check whether it reads as AI-written, or rewrite 
 ## What it does
 
 - **Check selection for AI** sends the selected text. When there's enough text for a verdict, it shows an AI score from 0 to 100 and a label: Likely AI-written, Mixed or Likely human-written; otherwise it tells you why there's no verdict. In English and Portuguese, sentences that look AI-written are highlighted in the note (red for likely AI, amber for suspicious). Spanish and French get a verdict for the text as a whole.
-- **Humanize selection** rewrites the selected text and puts the result in place of the selection. It's a normal edit, so undo brings the original back. If the text changed while the rewrite was running, or the note was closed, the note isn't touched and the rewrite is copied to your clipboard instead (if copying isn't possible, the plugin shows the rewrite so you can copy it).
+- **Humanize selection** rewrites the selected text and puts the result in place of the selection. It's a normal edit, so undo brings the original back. You can keep writing elsewhere in the note while it runs. If the selected text itself was edited, or the note was closed, the note isn't touched and the rewrite is copied to your clipboard instead (if copying isn't possible, the plugin shows the rewrite so you can copy it).
 - **Show API credit balance** shows how many credits you have left.
 - **Clear AI highlights** removes the sentence highlights.
 
@@ -13,7 +13,7 @@ All four are in the command palette. Check and Humanize are also in the editor's
 
 A verdict needs at least 150 words of English, or 200 words of Spanish, Portuguese or French. One check takes up to 10,000 words and one rewrite up to 3,000.
 
-When the selection is in English and has at least 150 words, a rewrite comes back only if our detector rates the new version likely human. If none does, the note stays as it was and no credits are used.
+For English selections of 150 words or more, our detector checks the rewrite before it comes back. If the detector doesn't rate it as likely human, the note stays as it was and no credits are used.
 
 ## Get an API key
 
@@ -39,7 +39,7 @@ A check costs 1 credit per scored word, and only when it returns a verdict. A re
 
 - **API key**: your `ach_live_` key.
 - **Rewrite mode**: Standard (default), Academic, Casual or Concise.
-- **Rewrite strength**: Light, Medium (default) or Heavy. How much the wording changes. English rewrites that our detector checks use the rewrite mode only.
+- **Rewrite strength**: Light, Medium (default) or Heavy. How much the wording changes. English rewrites that our detector checks ignore this and use the rewrite mode.
 
 ## Network use, account and payment
 
@@ -50,8 +50,8 @@ A check costs 1 credit per scored word, and only when it returns a verdict. A re
 ## Privacy
 
 - A check sends only the selected text. A rewrite sends the selected text with your rewrite mode and strength. Every request carries your API key. Nothing else from the note or the vault is sent.
-- Your API key is kept in Obsidian's secret storage on this device, not in the vault's files, so it isn't synced or shared along with the vault. On each new device, paste it in again.
-- We don't store text sent for a check. A rewrite can be collected for about 70 minutes; its encrypted text is deleted at the next cleanup after that. For each request we keep the time, the key ID, the word count, the credits charged and our processing cost, without any text, for 90 days.
+- The plugin saves your API key in Obsidian's secret storage, not in the plugin's settings file. If the key is missing on another device, paste it in again.
+- What happens on our side is set out in the [privacy policy](https://aicheckerhumanizer.com/privacy): text sent for a check isn't stored in our database; a rewrite can be fetched for about 70 minutes, and its encrypted text is deleted at the next cleanup after that; for each request we keep the time, the key ID, the word count, the credits charged and our processing cost, without any text, for 90 days. The text is processed by the model providers behind our engine, which don't train on it; the policy names them.
 - The full details are in our [privacy policy](https://aicheckerhumanizer.com/privacy).
 
 ## Install

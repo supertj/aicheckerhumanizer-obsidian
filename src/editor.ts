@@ -1,13 +1,13 @@
 import { isolateHistory } from "@codemirror/commands";
 import { StateEffect, StateField } from "@codemirror/state";
-import type { EditorState } from "@codemirror/state";
+import type { ChangeDesc, EditorState } from "@codemirror/state";
 import { Decoration, DecorationSet, EditorView } from "@codemirror/view";
 import { editorInfoField, MarkdownView } from "obsidian";
 import type { Editor, MarkdownFileInfo, TFile } from "obsidian";
 import { shouldReplaceSelection } from "./api";
 import type { Sentence } from "./api";
 
-interface PendingCheck {
+interface PendingRange {
   token: symbol;
   from: number;
   to: number;
@@ -16,10 +16,13 @@ interface PendingCheck {
 interface HighlightState {
   file: TFile | null;
   marks: DecorationSet;
-  pending?: PendingCheck;
+  pending?: PendingRange;
+  rewrite?: PendingRange;
 }
 
-const startCheck = StateEffect.define<PendingCheck>();
+const startCheck = StateEffect.define<PendingRange>();
+const startRewrite = StateEffect.define<PendingRange>();
+const endRewrite = StateEffect.define<symbol>();
 const setHighlights = StateEffect.define<{ token: symbol; marks: DecorationSet }>();
 const clear = StateEffect.define<null>();
 const rewriteEvent = "input.ach-humanize";
@@ -31,11 +34,18 @@ function currentFile(state: EditorState): TFile | null {
   return state.field(editorInfoField, false)?.file ?? null;
 }
 
+function mapRange(range: PendingRange | undefined, changes: ChangeDesc): PendingRange | undefined {
+  if (!range) return;
+  const from = changes.mapPos(range.from, 1);
+  const to = changes.mapPos(range.to, -1);
+  return from < to ? { token: range.token, from, to } : undefined;
+}
+
 export const highlights = StateField.define<HighlightState>({
   create: (state) => ({ file: currentFile(state), marks: Decoration.none }),
   update(value, transaction) {
     const file = currentFile(transaction.state);
-    let { marks, pending } = file === value.file ? value : { marks: Decoration.none, pending: undefined };
+    let { marks, pending, rewrite } = file === value.file ? value : { marks: Decoration.none };
 
     if (transaction.isUserEvent(rewriteEvent)) {
       transaction.changes.iterChangedRanges((from, to) => {
@@ -44,11 +54,8 @@ export const highlights = StateField.define<HighlightState>({
     }
     if (transaction.docChanged) {
       marks = marks.map(transaction.changes);
-      if (pending) {
-        const from = transaction.changes.mapPos(pending.from, 1);
-        const to = transaction.changes.mapPos(pending.to, -1);
-        pending = from < to ? { token: pending.token, from, to } : undefined;
-      }
+      pending = mapRange(pending, transaction.changes);
+      rewrite = mapRange(rewrite, transaction.changes);
     }
 
     for (const effect of transaction.effects) {
@@ -61,11 +68,15 @@ export const highlights = StateField.define<HighlightState>({
       } else if (effect.is(clear)) {
         marks = Decoration.none;
         pending = undefined;
+      } else if (effect.is(startRewrite)) {
+        rewrite = effect.value;
+      } else if (effect.is(endRewrite) && rewrite?.token === effect.value) {
+        rewrite = undefined;
       }
     }
-    return file === value.file && marks === value.marks && pending === value.pending
+    return file === value.file && marks === value.marks && pending === value.pending && rewrite === value.rewrite
       ? value
-      : { file, marks, pending };
+      : { file, marks, pending, rewrite };
   },
   provide: (field) => EditorView.decorations.from(field, (value) => value.marks),
 });
@@ -110,10 +121,27 @@ function isEditingFile(view: EditorView, file: TFile): boolean {
     (!(info instanceof MarkdownView) || info.getMode() === "source");
 }
 
-export function replaceOriginalSelection(selection: SelectionSnapshot, output: string): boolean {
-  const { editor, context, view, file, from, to, text } = selection;
-  if (!view || !file || view.state.readOnly || to > view.state.doc.length) return false;
+export function beginRewrite(selection: SelectionSnapshot, token: symbol): void {
+  const { view, file, from, to, text } = selection;
+  if (view && file && isEditingFile(view, file) && to <= view.state.doc.length && view.state.doc.sliceString(from, to) === text) {
+    view.dispatch({ effects: startRewrite.of({ token, from, to }) });
+  }
+}
 
+export function finishRewrite(selection: SelectionSnapshot, token: symbol): void {
+  const { view } = selection;
+  if (view?.dom.isConnected && view.state.field(highlights, false)?.rewrite?.token === token) {
+    view.dispatch({ effects: endRewrite.of(token) });
+  }
+}
+
+export function replaceOriginalSelection(selection: SelectionSnapshot, token: symbol, output: string): boolean {
+  const { editor, context, view, file, text } = selection;
+  if (!view || !file || view.state.readOnly) return false;
+  const rewrite = view.state.field(highlights, false)?.rewrite;
+  if (rewrite?.token !== token) return false;
+
+  const { from, to } = rewrite;
   const sameFile = editorView(editor) === view && context.file === file &&
     (context.editor === editor || context.editor === undefined) && isEditingFile(view, file);
   if (!shouldReplaceSelection(sameFile, text, view.state.doc.sliceString(from, to))) return false;

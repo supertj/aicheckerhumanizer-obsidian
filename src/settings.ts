@@ -82,7 +82,7 @@ export class CheckerSettingTab extends PluginSettingTab {
       });
 
     new Setting(containerEl).setName("Rewrite strength")
-      .setDesc("How much the wording changes. English rewrites that our detector checks use the rewrite mode only.")
+      .setDesc("How much the wording changes. English rewrites that our detector checks ignore this and use the rewrite mode.")
       .addDropdown((dropdown) => {
         dropdown.addOptions(STRENGTHS).setValue(this.plugin.settings.strength).onChange((value) =>
           this.plugin.updateSettings({ strength: value as RewriteSettings["strength"] }));

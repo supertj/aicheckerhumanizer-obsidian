@@ -5,7 +5,8 @@ import { editorInfoField } from "obsidian";
 import type { Editor, MarkdownFileInfo } from "obsidian";
 import { expect, it, vi } from "vitest";
 import {
-  beginHighlightCheck, clearHighlights, finishHighlightCheck, highlights, replaceOriginalSelection,
+  beginHighlightCheck, beginRewrite, clearHighlights, finishHighlightCheck, finishRewrite, highlights,
+  replaceOriginalSelection,
 } from "../src/editor";
 
 vi.mock("obsidian", async () => {
@@ -77,10 +78,39 @@ it("clears overlapping highlights when writing a rewrite and keeps highlights on
     { start: 4, end: 7, color: "suspicious" },
   ]);
   expect(markedRanges(view)).toEqual([[4, 7], [8, 11]]);
-  expect(replaceOriginalSelection({ ...selection, from: 4, to: 7, text: "def" }, "rewrite")).toBe(true);
+  const original = { ...selection, to: 7, text: "def" };
+  const rewriteToken = Symbol();
+  beginRewrite(original, rewriteToken);
+  expect(replaceOriginalSelection(original, rewriteToken, "rewrite")).toBe(true);
   expect(view.state.doc.toString()).toBe("abc rewrite ghi");
   expect(markedRanges(view)).toEqual([[12, 15]]);
   expect(clearHighlights(view)).toBe(true);
   expect(markedRanges(view)).toEqual([]);
   expect(clearHighlights(view)).toBe(false);
+});
+
+it("replaces the original selection after a line is inserted above it during a rewrite", () => {
+  const { view, selection, dispatch } = setup();
+  const rewriteToken = Symbol();
+  beginRewrite(selection, rewriteToken);
+
+  dispatch({ changes: { from: 0, insert: "New line\n" } });
+  clearHighlights(view);
+
+  expect(replaceOriginalSelection(selection, rewriteToken, "rewritten text")).toBe(true);
+  expect(view.state.doc.toString()).toBe("New line\nabc rewritten text");
+});
+
+it("leaves an edited selection alone and clears the range when the rewrite ends", () => {
+  const { view, selection, dispatch } = setup();
+  const rewriteToken = Symbol();
+  beginRewrite(selection, rewriteToken);
+
+  dispatch({ changes: { from: 5, to: 6, insert: "X" } });
+  expect(replaceOriginalSelection(selection, rewriteToken, "rewritten text")).toBe(false);
+  expect(view.state.doc.toString()).toBe("abc dXf ghi");
+
+  finishRewrite(selection, rewriteToken);
+  dispatch({ changes: { from: 5, to: 6, insert: "e" } });
+  expect(replaceOriginalSelection(selection, rewriteToken, "rewritten text")).toBe(false);
 });

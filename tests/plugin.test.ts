@@ -6,9 +6,11 @@ import { KeyPrompt } from "../src/settings";
 
 const mocks = vi.hoisted(() => ({
   addCommand: vi.fn<(command: Command) => void>(),
+  beginRewrite: vi.fn(),
   captureSelection: vi.fn(),
   clearHighlights: vi.fn(),
   editorView: vi.fn(),
+  finishRewrite: vi.fn(),
   notice: vi.fn(),
   replaceOriginalSelection: vi.fn(),
   requestUrl: vi.fn(),
@@ -69,9 +71,11 @@ vi.mock("obsidian", () => ({
 }));
 
 vi.mock("../src/editor", () => ({
+  beginRewrite: mocks.beginRewrite,
   captureSelection: mocks.captureSelection,
   clearHighlights: mocks.clearHighlights,
   editorView: mocks.editorView,
+  finishRewrite: mocks.finishRewrite,
   highlights: {},
   replaceOriginalSelection: mocks.replaceOriginalSelection,
 }));
@@ -177,13 +181,16 @@ it.each([
   expect(command?.editorCallback).toBeDefined();
   command?.editorCallback?.({} as Editor, {} as MarkdownFileInfo);
   expect(mocks.notice).toHaveBeenCalledWith("Humanizing… this can take a few minutes.", 0);
+  expect(mocks.beginRewrite).toHaveBeenCalledExactlyOnceWith(selection, expect.any(Symbol));
+  const token = mocks.beginRewrite.mock.calls[0][1];
   await vi.waitFor(() => expect(mocks.notice).toHaveBeenCalledWith(message, 10_000));
+  expect(mocks.finishRewrite).toHaveBeenCalledExactlyOnceWith(selection, token);
 
   if (output.trim()) {
-    expect(mocks.replaceOriginalSelection).toHaveBeenCalledWith(selection, output);
+    expect(mocks.replaceOriginalSelection).toHaveBeenCalledWith(selection, token, output);
     expect(writeText).toHaveBeenCalledWith(output);
     expect(mocks.notice).toHaveBeenCalledWith(
-      "We couldn't replace your selection because the text changed, the note was closed or it's read-only. The rewrite was copied to your clipboard instead.",
+      "We couldn't replace the selection, so the rewrite is on your clipboard.",
       10_000,
     );
   } else {

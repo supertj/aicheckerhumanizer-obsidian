@@ -6,8 +6,8 @@ import {
 } from "./api";
 import type { HttpRequest, HttpResponse, RewriteSettings } from "./api";
 import {
-  beginHighlightCheck, captureSelection, clearHighlights, editorView, finishHighlightCheck, highlights,
-  replaceOriginalSelection,
+  beginHighlightCheck, beginRewrite, captureSelection, clearHighlights, editorView, finishHighlightCheck,
+  finishRewrite, highlights, replaceOriginalSelection,
 } from "./editor";
 import type { SelectionSnapshot } from "./editor";
 import { CheckerSettingTab, DEFAULT_SETTINGS, KeyPrompt, readSettings } from "./settings";
@@ -207,22 +207,28 @@ export default class AICheckerHumanizer extends Plugin {
   }
 
   private async humanizeSelection(selection: SelectionSnapshot, api: ApiClient): Promise<void> {
-    const initial = await api.startHumanize(selection.text, this.settings);
-    const task = await api.pollHumanize(initial);
-    if (this.lifetime.signal.aborted) return;
-    const result = formatHumanize(task, initial.skippedWords ?? 0);
+    const token = Symbol();
+    beginRewrite(selection, token);
+    try {
+      const initial = await api.startHumanize(selection.text, this.settings);
+      const task = await api.pollHumanize(initial);
+      if (this.lifetime.signal.aborted) return;
+      const result = formatHumanize(task, initial.skippedWords ?? 0);
 
-    if (result.output !== undefined && !replaceOriginalSelection(selection, result.output)) {
-      try {
-        await selection.window.navigator.clipboard.writeText(result.output);
-        if (!this.lifetime.signal.aborted) {
-          new Notice("We couldn't replace your selection because the text changed, the note was closed or it's read-only. The rewrite was copied to your clipboard instead.", 10_000);
+      if (result.output !== undefined && !replaceOriginalSelection(selection, token, result.output)) {
+        try {
+          await selection.window.navigator.clipboard.writeText(result.output);
+          if (!this.lifetime.signal.aborted) {
+            new Notice("We couldn't replace the selection, so the rewrite is on your clipboard.", 10_000);
+          }
+        } catch {
+          if (!this.lifetime.signal.aborted) new RewriteModal(this.app, result.output).open();
         }
-      } catch {
-        if (!this.lifetime.signal.aborted) new RewriteModal(this.app, result.output).open();
       }
+      if (!this.lifetime.signal.aborted) new Notice(result.message, 10_000);
+    } finally {
+      finishRewrite(selection, token);
     }
-    if (!this.lifetime.signal.aborted) new Notice(result.message, 10_000);
   }
 
   private requireKey(): string {
