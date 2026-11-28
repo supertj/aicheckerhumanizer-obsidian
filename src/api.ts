@@ -174,8 +174,8 @@ function formatApiError(
       return new ApiError(`The selection is too long.${detail} Select less text and try again.`);
     }
     case "413/too_many_units": {
-      const limit = typeof body?.maxUnits === "number" ? ` (the limit is ${integer(body.maxUnits)} chunks)` : "";
-      return new ApiError(`The selection has too many paragraphs or long passages to rewrite at once${limit}. Select less text and try again.`);
+      const limit = typeof body?.maxUnits === "number" ? ` (the limit is ${integer(body.maxUnits)})` : "";
+      return new ApiError(`This selection splits into too many chunks to rewrite at once${limit}. Select fewer paragraphs, or part of a long one.`);
     }
     case "422/language_unsupported":
       return new ApiError("This text isn't in a language we support. We work with English, Spanish, Portuguese and French.");
@@ -431,7 +431,7 @@ export function formatHumanize(
   // API docs (/docs/api#result), Task statuses: unchanged, failed and cancelled tasks are charged 0 credits.
   if (task.status === "unchanged") return { message: "The rewrite left your text as it was. No credits were used." };
   if (task.status === "failed" && task.reason === "not_humanized") {
-    return { message: "We couldn't return a rewrite that our detector rates likely human. Your text is unchanged and no credits were used. Try again, or choose a different rewrite mode." };
+    return { message: "Our detector didn't rate the rewrite as likely human-written, so your text is unchanged. No credits were used. Try again, or choose a different rewrite mode." };
   }
   if (task.status === "failed" && (task.reason === "queue_timeout" || task.reason === "unavailable")) {
     return { message: "The rewriter is busy right now. No credits were used. Try again in a minute." };

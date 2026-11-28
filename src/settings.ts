@@ -82,7 +82,7 @@ export class CheckerSettingTab extends PluginSettingTab {
       });
 
     new Setting(containerEl).setName("Rewrite strength")
-      .setDesc("Controls how much the wording changes in chunk-by-chunk rewrites. When our detector checks a full English rewrite, only the rewrite mode applies.")
+      .setDesc("Sets how much the wording changes. When our detector checks a full English rewrite, only Rewrite mode applies.")
       .addDropdown((dropdown) => {
         dropdown.addOptions(STRENGTHS).setValue(this.plugin.settings.strength).onChange((value) =>
           this.plugin.updateSettings({ strength: value as RewriteSettings["strength"] }));

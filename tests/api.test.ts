@@ -12,7 +12,7 @@ const pollTimeout = "We stopped waiting for the rewrite after 10 minutes. It may
 const serviceBusy = "The service is busy right now. No credits were used. Try again in a minute.";
 const tooManyChecks = "Too many checks are running on your account. Wait for one to finish, then try again. No credits were used.";
 const checkInProgress = "This check is still running. Wait a moment, then check your credit balance before running it again.";
-const notHumanized = "We couldn't return a rewrite that our detector rates likely human. Your text is unchanged and no credits were used. Try again, or choose a different rewrite mode.";
+const notHumanized = "Our detector didn't rate the rewrite as likely human-written, so your text is unchanged. No credits were used. Try again, or choose a different rewrite mode.";
 const invalidKey = "Your API key didn't work. It may be mistyped or revoked. Enter it again, or create a new key at " + KEY_URL;
 const expired = "This rewrite expired before we could collect it. It may have used credits, so check your balance before running Humanize selection again.";
 const task = (status: HumanizeTask["status"], fields: Partial<HumanizeTask> = {}): HumanizeTask => ({
@@ -142,7 +142,7 @@ describe("HTTP errors", () => {
   it.each([
     [429, "api_paused", "Too many checks or rewrites today ended without a result, so new ones are paused until midnight UTC. No credits were used."],
     [409, "busy", "Another rewrite on your account is still running. Wait for it to finish, then try again."],
-    [413, "too_many_units", "The selection has too many paragraphs or long passages to rewrite at once. Select less text and try again."],
+    [413, "too_many_units", "This selection splits into too many chunks to rewrite at once. Select fewer paragraphs, or part of a long one."],
     [422, "language_unsupported", "This text isn't in a language we support. We work with English, Spanish, Portuguese and French."],
     [422, "mode_unavailable", "The Academic mode isn't available for this language. Choose another rewrite mode in settings."],
     [422, "nothing_to_rewrite", "There's nothing we can rewrite in this selection. Select at least one full sentence."],
@@ -171,7 +171,7 @@ describe("HTTP errors", () => {
   it("uses the rewrite chunk limit from the 413 response", async () => {
     const { api } = scenario(ok({ error: "too_many_units", maxUnits: 125 }, 413));
     await expect(api.startHumanize("text", { mode: "standard", strength: "medium" })).rejects.toMatchObject({
-      message: "The selection has too many paragraphs or long passages to rewrite at once (the limit is 125 chunks). Select less text and try again.",
+      message: "This selection splits into too many chunks to rewrite at once (the limit is 125). Select fewer paragraphs, or part of a long one.",
     });
   });
 
