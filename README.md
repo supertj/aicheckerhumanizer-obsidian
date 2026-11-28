@@ -39,7 +39,7 @@ A check costs 1 credit per scored word, and only when it returns a verdict. A re
 
 - **API key**: your `ach_live_` key.
 - **Rewrite mode**: Standard (default), Academic, Casual or Concise.
-- **Rewrite strength**: Light, Medium (default) or Heavy. Sets how much the wording changes when passages are rewritten one by one. For a full English rewrite checked by our detector, only Rewrite mode is used.
+- **Rewrite strength**: Light, Medium (default) or Heavy. Controls how much the wording changes in chunk-by-chunk rewrites. When our detector checks the full English rewrite, only Rewrite mode is used.
 
 ## Network use, account and payment
 
@@ -52,6 +52,7 @@ A check costs 1 credit per scored word, and only when it returns a verdict. A re
 - A check sends only the selected text. A rewrite sends the selected text with your rewrite mode and strength. Every request carries your API key. Nothing else from the note or the vault is sent.
 - The plugin saves your API key in Obsidian's secret storage, not in the plugin's settings file. If the key is missing on another device, paste it in again.
 - What we keep on our side, for how long, and which providers process the text is set out in our [privacy policy](https://aicheckerhumanizer.com/privacy).
+- Each check and rewrite request from the plugin carries a request ID (an Idempotency-Key), so the privacy policy's rules for requests with one apply.
 
 ## Install
 

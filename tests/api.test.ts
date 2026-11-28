@@ -12,7 +12,7 @@ const pollTimeout = "We stopped waiting for the rewrite after 10 minutes. It may
 const serviceBusy = "The service is busy right now. No credits were used. Try again in a minute.";
 const tooManyChecks = "Too many checks are running on your account. Wait for one to finish, then try again. No credits were used.";
 const checkInProgress = "This check is still running. Wait a moment, then check your credit balance before running it again.";
-const notHumanized = "No rewrite came back with a likely human-written rating from our detector, so your text is unchanged. No credits were used. Try again, or choose a different rewrite mode.";
+const notHumanized = "Your text is unchanged and no credits were used. Our detector didn't rate any rewrite as likely human-written. Try again, or choose a different rewrite mode.";
 const invalidKey = "Your API key didn't work. It may be mistyped or revoked. Enter it again, or create a new key at " + KEY_URL;
 const expired = "This rewrite expired before we could collect it. It may have used credits, so check your balance before running Humanize selection again.";
 const task = (status: HumanizeTask["status"], fields: Partial<HumanizeTask> = {}): HumanizeTask => ({
